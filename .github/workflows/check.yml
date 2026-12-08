@@ -1,0 +1,39 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Run the commands that need no account
+        shell: bash
+        run: |
+          export DISCORD_FOR_CLAUDE_HOME="$RUNNER_TEMP/discord-for-claude"
+          cli=scripts/discord.mjs
+          node "$cli" help
+          node "$cli" setup
+          node "$cli" status
+          if node "$cli" read --no-such-flag; then exit 1; fi
+          if node "$cli" me; then exit 1; fi
+          if [ "$RUNNER_OS" = Linux ]; then
+            chmod 644 "$DISCORD_FOR_CLAUDE_HOME/token.txt"
+            node "$cli" status
+            test "$(stat -c %a "$DISCORD_FOR_CLAUDE_HOME/token.txt")" = 600
+          fi
